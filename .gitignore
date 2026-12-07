@@ -1,0 +1,15 @@
+# 本地配置 / 运行状态（含真实 key 与端点，绝不入库）
+custom-provider.json
+provider-throttle.json
+provider-throttle-state.json
+*.local.json
+**/*.bak
+**/*.bak-*
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+
+# 万一以后加依赖
+node_modules/
+package-lock.json

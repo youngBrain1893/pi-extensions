@@ -1,0 +1,26 @@
+{
+  "//": "provider-throttle 配置。查找顺序：$PI_PROVIDER_THROTTLE_CONFIG → ./provider-throttle.json → ~/.pi/agent/provider-throttle.json",
+  "//default": "未命中任何 provider / model 规则时使用；留空表示不限流。作用域 = provider（所有模型共享）",
+  "default": {
+    "rpm": 60,
+    "windowMs": 60000,
+    "maxWaitMs": 90000
+  },
+  "//providers": "按 provider id 匹配，支持 * 通配（如 codex101-*）。作用域 = provider：同一 provider 的所有模型共享这一份配额",
+  "providers": {
+    "codex101-hc-0.25": { "rpm": 8 },
+    "codex101-*": { "rpm": 10 }
+  },
+  "//models": "按 provider/model 匹配，优先级高于 providers，同样支持通配。作用域 = model：该模型独占一份配额",
+  "models": {
+    "codex101-gemini/gemini-3.8-flash-high": { "rpm": 3, "maxWaitMs": 60000 }
+  },
+  "//fallbackCooldownMs": "收到 429/503 但服务端没给 Retry-After 时的默认冷却时长",
+  "fallbackCooldownMs": 30000,
+  "//maxCooldownMs": "冷却时长上限，防止服务端给出离谱的 retry-after 把会话卡死",
+  "maxCooldownMs": 300000,
+  "//shared": "是否跨进程共享计数（写 ~/.pi/agent/provider-throttle-state.json），默认 true。关掉后每个 pi 各自计数",
+  "shared": true,
+  "//status": "是否在 footer 显示限流状态，默认 true",
+  "status": true
+}

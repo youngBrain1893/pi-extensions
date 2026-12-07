@@ -1,0 +1,49 @@
+{
+  "providers": [
+    {
+      "id": "my-relay",
+      "name": "我的中转站 (OpenAI 兼容)",
+      "baseUrl": "https://api.your-relay.com/v1",
+      "apiKey": "$MY_RELAY_API_KEY",
+      "api": "openai-completions",
+      "fetchModels": true,
+      "rpm": 8,
+      "windowMs": 60000,
+      "maxWaitMs": 90000,
+      "defaultContextWindow": 128000,
+      "defaultMaxTokens": 4096,
+      "models": [
+        {
+          "id": "gpt-4o",
+          "name": "GPT-4o",
+          "reasoning": false,
+          "input": ["text", "image"],
+          "cost": { "input": 2.5, "output": 10, "cacheRead": 1.25, "cacheWrite": 2.5 },
+          "contextWindow": 128000,
+          "maxTokens": 4096
+        }
+      ]
+    },
+    {
+      "id": "my-anthropic-relay",
+      "name": "Claude 中转 (Anthropic 兼容)",
+      "baseUrl": "https://api.your-anthropic-relay.com",
+      "apiKey": "$MY_ANTHROPIC_RELAY_API_KEY",
+      "api": "anthropic-messages",
+      "headers": {
+        "X-Custom-Header": "value"
+      },
+      "models": [
+        {
+          "id": "claude-sonnet-4-5",
+          "name": "Claude Sonnet 4.5",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "cost": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 },
+          "contextWindow": 200000,
+          "maxTokens": 64000
+        }
+      ]
+    }
+  ]
+}
