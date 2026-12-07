@@ -318,6 +318,18 @@ async function hotReload(pi: ExtensionAPI, path: string): Promise<string[]> {
 // Extension entry point
 // ---------------------------------------------------------------------------
 
+/**
+ * agent_settled 之类延后执行的回调里，ctx 可能已被 session 替换/reload 判失效
+ * （ExtensionRunner.assertActive 会抛）。提示失败不能让 pi 崩掉，安静降级。
+ */
+function safeNotify(ctx: { ui: { notify: (m: string, t?: "info" | "warning" | "error") => void } }, message: string, level: "info" | "warning" | "error" = "info"): void {
+  try {
+    ctx.ui.notify(message, level);
+  } catch {
+    /* ctx 失效：这条提示丢了无所谓 */
+  }
+}
+
 export default async function (pi: ExtensionAPI) {
   // 启动阶段同步注册（async factory，pi 会等待完成，模型在 --list-models 时即可见）
   // 注意：启动时【不】拉取远端模型列表，仅使用本地配置；需要更新时执行 /custom-provider-sync
@@ -501,10 +513,10 @@ export default async function (pi: ExtensionAPI) {
       } else {
         pi.sendUserMessage(prompt, { deliverAs: "followUp" });
       }
-      ctx.ui.notify(
+      safeNotify(
+        ctx,
         `[custom-provider-add] 需求已交给 agent 处理: ${requirement}\n` +
           `目标文件: ${paths.customPath ?? paths.customCreate}`,
-        "info",
       );
 
       // agent 结束后自动热重载。不调 ctx.reload()：事件处理器没有这个方法，
@@ -526,12 +538,13 @@ export default async function (pi: ExtensionAPI) {
         unsubscribe?.();
         try {
           const logs = await hotReload(pi, customTarget);
-          ctx.ui.notify(
+          safeNotify(
+            ctx,
             `[custom-provider] add 完成，已自动重载 ${customTarget}\n${logs.join("\n")}`,
-            "info",
           );
         } catch (err) {
-          ctx.ui.notify(
+          safeNotify(
+            ctx,
             `[custom-provider] add 后重载失败: ${(err as Error).message}\n` +
               "请检查 JSON 是否合法，然后手动 /custom-provider-reload",
             "error",
@@ -544,7 +557,11 @@ export default async function (pi: ExtensionAPI) {
           .getCommands()
           .some((c) => c.name === "provider-throttle-reload");
         if (stampIsNewer(afterThrottle, beforeThrottle) && hasThrottleCommand) {
-          pi.sendUserMessage("/provider-throttle-reload", { expandPromptTemplates: true });
+          try {
+            pi.sendUserMessage("/provider-throttle-reload", { expandPromptTemplates: true });
+          } catch {
+            /* runtime 已失效：不再重载 throttle，用户手动 /reload 也能恢复 */
+          }
         }
       };
       unsubscribe = pi.on("agent_settled", () => {

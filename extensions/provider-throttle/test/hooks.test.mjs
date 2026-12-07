@@ -106,6 +106,41 @@ await call("message_end", { type: "message_end", message: { role: "assistant", s
 await commands["provider-throttle"].handler("", ctx);
 ok("message_end fallback cooldown", /cooling/.test(notifications.at(-1)[1]), notifications.at(-1)[1]);
 
+// ---------------------------------------------------------------------------
+// 回归：session 被替换 / /reload 后，footer 定时器还在跑 → setStatus 抛 stale 错
+// （真实事故：pi -p 命令起 turn 后进程被这个定时器带崩）
+// ---------------------------------------------------------------------------
+{
+  let stale = false;
+  const ui = ctx.ui;
+  ctx.ui = {
+    ...ui,
+    setStatus: (k, v) => {
+      if (stale) throw new Error("This extension ctx is stale after session replacement or reload.");
+      statuses.push([k, v]);
+    },
+  };
+  model = { provider: "relay-x", id: "fast" };
+  statuses.length = 0;
+  await call("before_provider_request", { type: "before_provider_request", payload: {} });
+  ok("stale: footer armed before going stale", statuses.length > 0, JSON.stringify(statuses.slice(-2)));
+
+  stale = true;
+  const callsBefore = statuses.length;
+  // 等 footer 自己的 1s 定时器自然触发：以前这里会抛出未捕获异常把进程带崩
+  await new Promise((r) => setTimeout(r, 1200));
+  ok("stale: timer tick did not crash", true);
+  ok("stale: no further writes after failure", statuses.length === callsBefore, JSON.stringify(statuses.slice(-2)));
+
+  // ctx 恢复后应能重新显示（stopStatus 只是丢掉旧 ctx，不是永久禁用）。
+  // 用 429 冷却造一个「一定有东西可显示」的状态，避免依赖窗口占用数。
+  stale = false;
+  statuses.length = 0;
+  await call("after_provider_response", { type: "after_provider_response", status: 429, headers: { "retry-after": "5" } });
+  ok("stale: recovers with a live ctx", statuses.some(([k, v]) => k === "provider-throttle" && /cool/.test(String(v))), JSON.stringify(statuses.slice(-2)));
+  ctx.ui = ui;
+}
+
 const clog = _log;
-clog(fails ? `\n${fails} FAILURES` : "\nALL PASS");
+clog(fails ? `\n${fails} FAILURES` : "\nALL PASS (incl. stale-ctx regression)");
 process.exit(fails ? 1 : 0);

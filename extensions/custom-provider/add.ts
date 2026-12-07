@@ -205,7 +205,11 @@ const WRITE_RULES = `写入规则(必须遵守):
    - 只说 provider 级(如 "限流 8 次/分") → 写该 provider 条目上的 "rpm"(可选 windowMs/maxWaitMs)
    - 指定某个模型单独限额 → 必须写 provider-throttle.json 的 "models" 表，key 为 "<providerId>/<modelId>"，值 { "rpm": N, "windowMs"?, "maxWaitMs"? }
    - provider 已有 rpm 且需求要改 → 覆盖
-5. 新建 custom-provider.json 时按上面的路径创建，顶层结构 { "providers": [ ... ] }。
+5. 目标文件（重要，两个配置文件都适用）:
+   - 上面列出的「已存在」路径就是当前生效的配置，直接编辑它；
+   - 只有列出的路径是「不存在」时才按创建路径新建，顶层结构 { "providers": [ ... ] }；
+   - 绝不要新建一个只含个别 provider 的项目级 custom-provider.json / provider-throttle.json：
+     查找顺序是「第一个找到的生效」，项目级文件会【完全遮盖】全局兜底配置。
 6. 汇报: 用一两句中文说明新增/修改了什么、限流写在哪里；不要输出任何 API key 明文。`;
 
 export function buildAddPrompt(input: AddPromptInput): string {

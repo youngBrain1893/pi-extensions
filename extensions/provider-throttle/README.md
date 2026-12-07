@@ -94,6 +94,14 @@
 > 多个进程同时在飞时的等待可能收敛得慢一些（各自基于发请求前的快照算 delay），
 > 但只要 `rpm` 不低于真实配额，就不会互相挤压出 429。
 
+### footer 定时器与 stale ctx
+
+footer 刷新是定时器驱动的，而捕获的 `ctx` 在 session 被替换 / `/reload` 之后会抛
+"This extension ctx is stale"。早期版本在这里抛异常会把整个 pi 进程带崩
+（`pi -p` 起 turn 的实测事故），现在所有对捕获 ctx 的 UI 访问都包了容错：
+失败就停表并丢掉旧 ctx，等下一个事件带回新 ctx 再恢复显示。
+回归测试见 `test/hooks.test.mjs` 末尾的 stale-ctx 段。
+
 ## 具体做了什么
 
 1. **预防（滑动窗口）**：每次真正发请求前记一次账；窗口内已满 `rpm` 就先等最早的记录

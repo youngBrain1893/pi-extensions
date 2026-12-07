@@ -200,6 +200,34 @@ for (let i = 0; i < 10; i++) {
 ok("gives up after retries", (handlers.agent_settled ?? []).length === 0);
 ok("no reload when nothing changed", userMessages.length === 0, JSON.stringify(userMessages));
 
+// --- ctx 失效时安静降级（真实事故：stale ctx 让 pi -p 进程崩掉）---------------
+{
+  const ui = ctx.ui;
+  ctx.ui = {
+    ...ui,
+    notify: () => {
+      throw new Error("This extension ctx is stale after session replacement or reload.");
+    },
+  };
+  const cfg3 = join(dir, "third.json");
+  writeFileSync(cfg3, JSON.stringify({ providers: [{ id: "p3", baseUrl: "https://p3.example.com", models: [] }] }));
+  process.env.PI_CUSTOM_PROVIDER_CONFIG = cfg3;
+  userMessages.length = 0;
+  registered.length = 0;
+  let threw = null;
+  try {
+    await commands["custom-provider-add"].handler("随便加点什么", ctx);
+    await new Promise((r) => realSetTimeout(r, 15));
+    writeFileSync(cfg3, JSON.stringify({ providers: [{ id: "p3", baseUrl: "https://p3.example.com", models: [{ id: "m9" }] }] }));
+    await settleNow();
+  } catch (err) {
+    threw = err;
+  }
+  ok("stale ctx: add handler does not throw", threw === null, String(threw));
+  ok("stale ctx: reload still happened", registered.some(([id]) => id === "p3"), JSON.stringify(registered.map((r) => r[0])));
+  ctx.ui = ui;
+}
+
 globalThis.setTimeout = realSetTimeout;
 console.log(fails ? `\n${fails} check(s) failed` : "\nindex.ts checks passed");
 process.exit(fails ? 1 : 0);

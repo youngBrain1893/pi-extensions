@@ -86,6 +86,23 @@ const ok = (name, cond, extra = "") => {
   ok("prompt forbids touching other providers", prompt.includes("绝不动其它 provider/model"));
   ok("prompt forbids printing keys", prompt.includes("不要输出任何 API key"));
   ok("prompt says no slash commands", prompt.includes("不要调用任何命令"));
+  ok("prompt forbids shadowing global config", prompt.includes("完全遮盖") && prompt.includes("绝不要新建"));
+
+  // 只有全局兜底存在时：提示词要把「编辑生效文件」说清楚，且目标就是该文件
+  const prompt2 = add.buildAddPrompt({
+    requirement: "加一个中转站 https://relay2.example.com/v1",
+    paths: {
+      customPath: "/home/u/.pi/agent/custom-provider.json",
+      customCreate: "/nowhere/custom-provider.json",
+      throttlePath: null,
+      throttleCreate: "/nowhere/provider-throttle.json",
+    },
+    config: { providers: [] },
+    configError: null,
+    throttleConfig: null,
+  });
+  ok("fallback prompt names the effective file", prompt2.includes("/home/u/.pi/agent/custom-provider.json"), prompt2.slice(0, 300));
+  ok("effective file exists → no create path offered", !prompt2.includes("/nowhere/custom-provider.json"), prompt2.slice(0, 400));
   ok("usage mentions rpm examples", add.ADD_USAGE.includes("限流"));
 }
 

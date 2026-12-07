@@ -390,16 +390,41 @@ let statusTimer: ReturnType<typeof setTimeout> | null = null;
 let statusCtx: ExtensionContext | null = null;
 let lastStatusText = "";
 
+/**
+ * session 被替换 / /reload 之后，捕获的旧 ctx 会抛 "stale ctx" 错误
+ * （ExtensionRunner.assertActive）。footer 刷新是定时器驱动的，一旦在这里抛异常，
+ * 整个 pi 进程会被带崩（实测：pi -p 命令起 turn 后进程直接退出）。
+ * 所以所有对捕获 ctx 的 UI 访问都必须安静失败，并停表等新 ctx。
+ */
+function stopStatus(): void {
+  if (statusTimer) {
+    clearTimeout(statusTimer);
+    statusTimer = null;
+  }
+  statusCtx = null;
+  lastStatusText = "";
+}
+
+/** 安全地写 footer；ctx 失效时返回 false（并已停表） */
+function trySetStatus(text: string | undefined): boolean {
+  const active = statusCtx;
+  if (!active) return false;
+  try {
+    active.ui.setStatus(STATUS_KEY, text);
+    return true;
+  } catch {
+    stopStatus();
+    return false;
+  }
+}
+
 function refreshStatus(ctx?: ExtensionContext | null): void {
   if (ctx) statusCtx = ctx;
   const active = statusCtx;
   if (!active) return;
 
   const clear = () => {
-    if (lastStatusText) {
-      active.ui.setStatus(STATUS_KEY, undefined);
-      lastStatusText = "";
-    }
+    if (lastStatusText && trySetStatus(undefined)) lastStatusText = "";
   };
   if (!state.statusEnabled) return clear();
 
@@ -460,7 +485,7 @@ function refreshStatus(ctx?: ExtensionContext | null): void {
     return clear();
   }
   if (text !== lastStatusText) {
-    active.ui.setStatus(STATUS_KEY, text);
+    if (!trySetStatus(text)) return;
     lastStatusText = text;
   }
 

@@ -106,6 +106,21 @@
 5. `agent_settled` 后按文件 mtime 判断是否真写了：写了就热重载，
    若 `provider-throttle.json` 也变了则转交 `/provider-throttle-reload`。
 
+目标文件规则（重要）：**改当前生效的那份配置**。查找顺序是「第一个找到的生效」，
+所以项目级文件存在时会完全遮盖全局兜底——本命令不会去新建一个只含个别 provider 的项目级文件
+（那会让你在这个项目里丢掉其它全部 provider）。只有两个位置都没有配置文件时，才在启动目录新建。
+
+> 实测（RPC 模式 + `stepfun-ai/step-5-preview`）：agent 读配置 → `edit` 增量加模型 → 新建
+> `provider-throttle.json` 写 model 级限流 → 扩展自动重载（`registered provider ... 2 model(s)`）
+> → 自动转交 `/provider-throttle-reload`，三步通知齐全。
+
+其它行为：
+
+- **不会访问网络**；agent 只改本地配置文件。
+- 配置文件被写坏（JSON 语法错）时，重载失败会提示，不会让 pi 崩掉。
+- session 被替换 / `/reload` 之后延后执行的提示与重载都做了容错（pi 的旧 ctx 会抛 stale 错）。
+- agent 什么都没改时不重载、不报错，安静放弃（最多重试 6 次，约 13 秒）。
+
 限流写在哪一级，agent 按规则决定：
 
 | 需求说法 | 写到哪 |
