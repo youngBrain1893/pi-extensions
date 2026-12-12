@@ -2,7 +2,7 @@
 
 为 pi 配置自定义中转站 / API 代理服务（one-api、new-api、自建网关、OpenAI/Anthropic 兼容服务等）。
 
-> 本目录是 [`pi-custom-provider`](../../) 仓库的一部分：安装方式、跨设备同步见
+> 本目录是 [`pi-extensions`](../../) 仓库的一部分：安装方式、跨设备同步见
 > [仓库 README](../../)。目录在 pi 里的实际路径是 `~/.pi/agent/extensions/custom-provider/`
 > （由仓库的 `install.sh` 软链或拷贝过去）。
 
